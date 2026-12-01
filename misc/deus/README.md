@@ -33,6 +33,13 @@ nothing sets fast-math. Jolt computes its trig itself and calls only `sqrt`,
 which IEEE 754 rounds exactly everywhere; so do `floor`, `fmod` and `sqrt`,
 the only C runtime math the musl sources still call.
 
+Build Windows with MinGW GCC (`use_mingw=yes`), as the official builds are,
+not MSVC: MSVC's `__FUNCTION__` is qualified (`VariantUtilityFunctions::push_warning`),
+which is the name the engine hands a `Logger`, and the game's test runner (GUT)
+tells a `push_warning` from an engine error by that name, so under an MSVC build
+every warning fails a test. Locally: a WinLibs GCC (UCRT, posix-seh) on `PATH`
+and `MINGW_PREFIX` pointing at its `mingw64` folder.
+
 `.github/workflows/deus_builds.yml` builds Linux and Windows editors and
 templates and runs `misc/deus/libm_probe` on both, failing when the two
 fingerprints differ.
