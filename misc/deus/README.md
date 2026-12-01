@@ -42,9 +42,20 @@ and `MINGW_PREFIX` pointing at its `mingw64` folder.
 
 `.github/workflows/deus_builds.yml` builds Linux and Windows editors and
 templates and runs `misc/deus/libm_probe` on both, failing when the two
-fingerprints differ.
+fingerprints differ. When they match it publishes a GitHub release tagged
+`<templates version>-<sha10>` (`4.7.2.stable.deus_pm-c0b0e52e8d`) holding
+`godot-linux-editor.x86_64`, `godot-windows-editor.zip` (the editor and its
+`.console.exe`) and `export_templates.tpz` (Linux and Windows, debug and
+release, installed to `export_templates/4.7.2.stable.deus_pm/`). The game
+(godot-shooter) pins that tag as `DEUS_ENGINE` in its workflows and
+`.github/scripts/setup_deus_godot.sh` installs it; moving the game to a new
+engine build is changing that one line in both workflows.
 
-To carry this to a new engine version: rebase this branch onto the new tag,
-re-run the vendor script if musl moved, and re-grep for direct calls that skip
-`Math::` (`std::sin(`, `std::atan2(`, ...) in `core/`, `scene/` and
-`modules/jolt_physics`.
+To carry this to a new engine version: make a branch `deus/<version>-portable-math`
+from the new tag, cherry-pick this branch's commits onto it (the patch is
+small: `thirdparty/musl_libm/`, `core/math/math_funcs.h`, `core/math/basis.cpp`,
+`core/string/ustring.cpp`, `core/SCsub`, `methods.py`, `version.py`, this
+folder and the workflow), re-run the vendor script if musl moved, and re-grep
+for direct calls that skip `Math::` (`std::sin(`, `std::atan2(`, `::sinf(`, ...)
+in `core/`, `scene/`, `servers/` and `modules/jolt_physics`. Push it: the
+workflow builds, compares the fingerprints and publishes the release to pin.

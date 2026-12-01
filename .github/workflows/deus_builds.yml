@@ -5,6 +5,12 @@ name: Deus builds (portable math)
 #
 # Upstream's own workflows (runner.yml) are switched off on the fork by the
 # repository variable DISABLE_GODOT_CI=true.
+#
+# When the fingerprints match, the `publish` job makes a GitHub release of the
+# build, tagged `<version>-<sha10>` (`4.7.2.stable.deus_pm-c0b0e52e8d`), holding
+# the Linux editor, the Windows editor and one export templates `.tpz`. The
+# game's CI (godot-shooter: steam-deploy.yml, tests.yml) pins that tag; a
+# release is the cache, so the game never builds the engine.
 on:
   push:
     branches: ["deus/**"]
@@ -154,3 +160,61 @@ jobs:
           head -1 libm_fingerprint.linux.txt libm_fingerprint.windows.txt
           diff <(tail -n +2 libm_fingerprint.linux.txt) <(tail -n +2 libm_fingerprint.windows.txt)
           echo "identical: $(tail -n +2 libm_fingerprint.linux.txt | wc -l) rows"
+
+  publish:
+    needs: [compare]
+    runs-on: ubuntu-latest
+    name: Publish the release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*-*"
+          path: artifacts
+
+      - name: Assemble
+        id: assemble
+        run: |
+          set -euo pipefail
+          a=artifacts
+          chmod +x $a/linux-editor/godot.linuxbsd.editor.x86_64
+          # "4.7.2.stable.deus_pm.deus_pm.c0b0e52e8" (version, status and
+          # module config, then the build name and the hash): the export
+          # templates' folder is that minus the last two, which is what an
+          # editor looks its templates up by. BUILD_NAME is unset here, so the
+          # build name has no dot of its own.
+          full="$($a/linux-editor/godot.linuxbsd.editor.x86_64 --headless --version | tail -1 | tr -d '[:space:]')"
+          version="${full%.*.*}"
+          echo "editor --version: $full -> templates $version"
+          [[ "$version" == *.deus_pm && "$version" != *deus_pm.deus_pm ]] || { echo "::error::not a deus_pm build: $full"; exit 1; }
+          mkdir -p out templates
+          cp $a/linux-editor/godot.linuxbsd.editor.x86_64 out/godot-linux-editor.x86_64
+          (cd $a/windows-editor && zip -9 ../../out/godot-windows-editor.zip godot.windows.editor.x86_64.exe godot.windows.editor.x86_64.console.exe)
+          echo -n "$version" > templates/version.txt
+          cp $a/linux-template_debug/godot.linuxbsd.template_debug.x86_64 templates/linux_debug.x86_64
+          cp $a/linux-template_release/godot.linuxbsd.template_release.x86_64 templates/linux_release.x86_64
+          cp $a/windows-template_debug/godot.windows.template_debug.x86_64.exe templates/windows_debug_x86_64.exe
+          cp $a/windows-template_debug/godot.windows.template_debug.x86_64.console.exe templates/windows_debug_x86_64_console.exe
+          cp $a/windows-template_release/godot.windows.template_release.x86_64.exe templates/windows_release_x86_64.exe
+          cp $a/windows-template_release/godot.windows.template_release.x86_64.console.exe templates/windows_release_x86_64_console.exe
+          chmod +x templates/linux_* templates/windows_*
+          zip -9 -r out/export_templates.tpz templates
+          cp $a/libm-fingerprint-linux/libm_fingerprint.linux.txt out/
+          ls -la out
+          echo "tag=${version}-${GITHUB_SHA:0:10}" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.assemble.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # A re-run of the same commit replaces its assets.
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" out/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes "Godot ${{ steps.assemble.outputs.full }} with portable math (branch ${GITHUB_REF_NAME}). Pin it in godot-shooter as DEUS_ENGINE: $TAG. See misc/deus/README.md."
+          fi
+          echo "### Released \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
