@@ -34,6 +34,19 @@ thirdparty_misc_sources = [
 thirdparty_misc_sources = [thirdparty_misc_dir + file for file in thirdparty_misc_sources]
 env_thirdparty.add_source_files(thirdparty_obj, thirdparty_misc_sources)
 
+# Portable libm (musl): what Math::sin & co. call instead of the C runtime, so
+# every platform rounds the curved functions the same way (deus fork).
+thirdparty_musl_libm_dir = "#thirdparty/musl_libm/src/"
+env_musl_libm = env_thirdparty.Clone()
+if env.msvc and not methods.using_clang(env):
+    # /fp:strict refuses to fold the tables' constant expressions (C2099).
+    # /fp:precise keeps IEEE semantics; it contracts to FMA only with
+    # /arch:AVX2, which Godot never sets.
+    env_musl_libm["CCFLAGS"] = [f for f in env_musl_libm["CCFLAGS"] if f != "/fp:strict"]
+    env_musl_libm.Append(CCFLAGS=["/fp:precise"])
+env_musl_libm.Append(CPPDEFINES=["_USE_MATH_DEFINES"])
+env_musl_libm.add_source_files(thirdparty_obj, thirdparty_musl_libm_dir + "*.c")
+
 # Brotli
 if env["brotli"] and env["builtin_brotli"]:
     thirdparty_brotli_dir = "#thirdparty/brotli/"

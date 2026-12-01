@@ -889,6 +889,26 @@ Patches:
 - `0001-remove-unused-save-features.patch` ([GH-113965](https://github.com/godotengine/godot/issues/113965))
 
 
+## musl_libm
+
+- Upstream: https://musl.libc.org/
+- Version: 1.2.5 (2024)
+- License: MIT
+
+Files extracted from upstream source (deus fork, see `misc/deus/README.md`):
+
+- the `src/math/` sources and data headers for `sin`, `cos`, `tan`, `sinh`,
+  `cosh`, `tanh`, `asin`, `acos`, `atan`, `atan2`, `asinh`, `acosh`, `atanh`,
+  `exp`, `expm1`, `log`, `log2`, `log10`, `log1p`, `pow`, `scalbn`, their
+  float versions and their internal helpers, copied by
+  `misc/deus/vendor_musl.py` (which only points `#include <features.h>` at
+  `libm.h`, and puts `libm.h` first where musl left it out)
+- `COPYRIGHT`
+
+Written for Godot: `src/libm.h` (musl's `src/internal/libm.h`, cut down),
+`src/rename.h` (every symbol renamed `gdpm_*`) and `portable_math.h`.
+
+
 ## openxr
 
 - Upstream: https://github.com/KhronosGroup/OpenXR-SDK

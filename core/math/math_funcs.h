@@ -34,36 +34,38 @@
 #include "core/math/math_defs.h"
 #include "core/typedefs.h"
 
+#include "thirdparty/musl_libm/portable_math.h"
+
 #include <cmath>
 
 namespace Math {
 
 _ALWAYS_INLINE_ double sin(double p_x) {
-	return std::sin(p_x);
+	return gdpm_sin(p_x);
 }
 _ALWAYS_INLINE_ float sin(float p_x) {
-	return std::sin(p_x);
+	return gdpm_sinf(p_x);
 }
 
 _ALWAYS_INLINE_ double cos(double p_x) {
-	return std::cos(p_x);
+	return gdpm_cos(p_x);
 }
 _ALWAYS_INLINE_ float cos(float p_x) {
-	return std::cos(p_x);
+	return gdpm_cosf(p_x);
 }
 
 _ALWAYS_INLINE_ double tan(double p_x) {
-	return std::tan(p_x);
+	return gdpm_tan(p_x);
 }
 _ALWAYS_INLINE_ float tan(float p_x) {
-	return std::tan(p_x);
+	return gdpm_tanf(p_x);
 }
 
 _ALWAYS_INLINE_ double sinh(double p_x) {
-	return std::sinh(p_x);
+	return gdpm_sinh(p_x);
 }
 _ALWAYS_INLINE_ float sinh(float p_x) {
-	return std::sinh(p_x);
+	return gdpm_sinhf(p_x);
 }
 
 _ALWAYS_INLINE_ double sinc(double p_x) {
@@ -81,70 +83,70 @@ _ALWAYS_INLINE_ float sincn(float p_x) {
 }
 
 _ALWAYS_INLINE_ double cosh(double p_x) {
-	return std::cosh(p_x);
+	return gdpm_cosh(p_x);
 }
 _ALWAYS_INLINE_ float cosh(float p_x) {
-	return std::cosh(p_x);
+	return gdpm_coshf(p_x);
 }
 
 _ALWAYS_INLINE_ double tanh(double p_x) {
-	return std::tanh(p_x);
+	return gdpm_tanh(p_x);
 }
 _ALWAYS_INLINE_ float tanh(float p_x) {
-	return std::tanh(p_x);
+	return gdpm_tanhf(p_x);
 }
 
 // Always does clamping so always safe to use.
 _ALWAYS_INLINE_ double asin(double p_x) {
-	return p_x < -1 ? (-PI / 2) : (p_x > 1 ? (PI / 2) : std::asin(p_x));
+	return p_x < -1 ? (-PI / 2) : (p_x > 1 ? (PI / 2) : gdpm_asin(p_x));
 }
 _ALWAYS_INLINE_ float asin(float p_x) {
-	return p_x < -1 ? (-(float)PI / 2) : (p_x > 1 ? ((float)PI / 2) : std::asin(p_x));
+	return p_x < -1 ? (-(float)PI / 2) : (p_x > 1 ? ((float)PI / 2) : gdpm_asinf(p_x));
 }
 
 // Always does clamping so always safe to use.
 _ALWAYS_INLINE_ double acos(double p_x) {
-	return p_x < -1 ? PI : (p_x > 1 ? 0 : std::acos(p_x));
+	return p_x < -1 ? PI : (p_x > 1 ? 0 : gdpm_acos(p_x));
 }
 _ALWAYS_INLINE_ float acos(float p_x) {
-	return p_x < -1 ? (float)PI : (p_x > 1 ? 0 : std::acos(p_x));
+	return p_x < -1 ? (float)PI : (p_x > 1 ? 0 : gdpm_acosf(p_x));
 }
 
 _ALWAYS_INLINE_ double atan(double p_x) {
-	return std::atan(p_x);
+	return gdpm_atan(p_x);
 }
 _ALWAYS_INLINE_ float atan(float p_x) {
-	return std::atan(p_x);
+	return gdpm_atanf(p_x);
 }
 
 _ALWAYS_INLINE_ double atan2(double p_y, double p_x) {
-	return std::atan2(p_y, p_x);
+	return gdpm_atan2(p_y, p_x);
 }
 _ALWAYS_INLINE_ float atan2(float p_y, float p_x) {
-	return std::atan2(p_y, p_x);
+	return gdpm_atan2f(p_y, p_x);
 }
 
 _ALWAYS_INLINE_ double asinh(double p_x) {
-	return std::asinh(p_x);
+	return gdpm_asinh(p_x);
 }
 _ALWAYS_INLINE_ float asinh(float p_x) {
-	return std::asinh(p_x);
+	return gdpm_asinhf(p_x);
 }
 
 // Always does clamping so always safe to use.
 _ALWAYS_INLINE_ double acosh(double p_x) {
-	return p_x < 1 ? 0 : std::acosh(p_x);
+	return p_x < 1 ? 0 : gdpm_acosh(p_x);
 }
 _ALWAYS_INLINE_ float acosh(float p_x) {
-	return p_x < 1 ? 0 : std::acosh(p_x);
+	return p_x < 1 ? 0 : gdpm_acoshf(p_x);
 }
 
 // Always does clamping so always safe to use.
 _ALWAYS_INLINE_ double atanh(double p_x) {
-	return p_x <= -1 ? -INF : (p_x >= 1 ? INF : std::atanh(p_x));
+	return p_x <= -1 ? -INF : (p_x >= 1 ? INF : gdpm_atanh(p_x));
 }
 _ALWAYS_INLINE_ float atanh(float p_x) {
-	return p_x <= -1 ? (float)-INF : (p_x >= 1 ? (float)INF : std::atanh(p_x));
+	return p_x <= -1 ? (float)-INF : (p_x >= 1 ? (float)INF : gdpm_atanhf(p_x));
 }
 
 _ALWAYS_INLINE_ double sqrt(double p_x) {
@@ -183,38 +185,45 @@ _ALWAYS_INLINE_ float ceil(float p_x) {
 }
 
 _ALWAYS_INLINE_ double pow(double p_x, double p_y) {
-	return std::pow(p_x, p_y);
+	return gdpm_pow(p_x, p_y);
 }
 _ALWAYS_INLINE_ float pow(float p_x, float p_y) {
-	return std::pow(p_x, p_y);
+	return gdpm_powf(p_x, p_y);
 }
 
 _ALWAYS_INLINE_ double log(double p_x) {
-	return std::log(p_x);
+	return gdpm_log(p_x);
 }
 _ALWAYS_INLINE_ float log(float p_x) {
-	return std::log(p_x);
+	return gdpm_logf(p_x);
 }
 
 _ALWAYS_INLINE_ double log1p(double p_x) {
-	return std::log1p(p_x);
+	return gdpm_log1p(p_x);
 }
 _ALWAYS_INLINE_ float log1p(float p_x) {
-	return std::log1p(p_x);
+	return gdpm_log1pf(p_x);
 }
 
 _ALWAYS_INLINE_ double log2(double p_x) {
-	return std::log2(p_x);
+	return gdpm_log2(p_x);
 }
 _ALWAYS_INLINE_ float log2(float p_x) {
-	return std::log2(p_x);
+	return gdpm_log2f(p_x);
+}
+
+_ALWAYS_INLINE_ double log10(double p_x) {
+	return gdpm_log10(p_x);
+}
+_ALWAYS_INLINE_ float log10(float p_x) {
+	return gdpm_log10f(p_x);
 }
 
 _ALWAYS_INLINE_ double exp(double p_x) {
-	return std::exp(p_x);
+	return gdpm_exp(p_x);
 }
 _ALWAYS_INLINE_ float exp(float p_x) {
-	return std::exp(p_x);
+	return gdpm_expf(p_x);
 }
 
 _ALWAYS_INLINE_ bool is_nan(double p_val) {

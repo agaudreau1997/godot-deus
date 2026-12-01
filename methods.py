@@ -134,9 +134,11 @@ def add_module_version_string(self, s):
 
 
 def get_version_info(module_version_string="", silent=False):
-    build_name = "custom_build"
+    # Deus fork: the build name always says the engine is ours (portable math),
+    # so a recording's `engine` header tells it apart from a stock build.
+    build_name = "deus_pm"
     if os.getenv("BUILD_NAME") is not None:
-        build_name = str(os.getenv("BUILD_NAME"))
+        build_name = str(os.getenv("BUILD_NAME")) + ".deus_pm"
         if not silent:
             print_info(f"Using custom build name: '{build_name}'.")
 
