@@ -1,0 +1,153 @@
+name: Deus builds (portable math)
+# Builds the deus fork for Linux and Windows (editor and export templates),
+# runs the libm fingerprint probe on both editors and fails when the two
+# fingerprints differ. See misc/deus/README.md.
+#
+# Upstream's own workflows (runner.yml) are switched off on the fork by the
+# repository variable DISABLE_GODOT_CI=true.
+on:
+  push:
+    branches: ["deus/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}|${{ github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  PYTHONIOENCODING: utf8
+
+jobs:
+  linux:
+    # One LTS before latest, so the binaries run on older glibc too.
+    runs-on: ubuntu-22.04
+    name: Linux ${{ matrix.target }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: editor
+            flags: debug_symbols=no
+            bin: godot.linuxbsd.editor.x86_64
+          - target: template_release
+            flags: production=yes
+            bin: godot.linuxbsd.template_release.x86_64
+          - target: template_debug
+            flags: production=yes
+            bin: godot.linuxbsd.template_debug.x86_64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install libwayland-bin
+
+      - name: Setup Python and SCons
+        uses: ./.github/actions/godot-deps
+
+      - name: Build
+        run: scons platform=linuxbsd target=${{ matrix.target }} ${{ matrix.flags }} -j$(nproc)
+
+      - name: Version
+        if: matrix.target == 'editor'
+        run: ./bin/${{ matrix.bin }} --version
+
+      - name: libm fingerprint
+        if: matrix.target == 'editor'
+        run: |
+          ./bin/${{ matrix.bin }} --headless --path misc/deus/libm_probe -s libm_fingerprint.gd
+          cp ~/.local/share/deus_libm_probe/libm_fingerprint.linux.txt .
+          head -1 libm_fingerprint.linux.txt
+
+      - name: Upload fingerprint
+        if: matrix.target == 'editor'
+        uses: actions/upload-artifact@v7
+        with:
+          name: libm-fingerprint-linux
+          path: libm_fingerprint.linux.txt
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.target }}
+          path: bin/${{ matrix.bin }}
+
+  windows:
+    runs-on: windows-latest
+    name: Windows ${{ matrix.target }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: editor
+            flags: debug_symbols=no
+            bin: godot.windows.editor.x86_64
+          - target: template_release
+            flags: production=yes debug_symbols=no
+            bin: godot.windows.template_release.x86_64
+          - target: template_debug
+            flags: production=yes debug_symbols=no
+            bin: godot.windows.template_debug.x86_64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Python and SCons
+        uses: ./.github/actions/godot-deps
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          python misc/scripts/install_d3d12_sdk_windows.py
+          python misc/scripts/install_accesskit.py
+          python misc/scripts/install_angle.py
+
+      - name: Build
+        shell: bash
+        run: scons platform=windows target=${{ matrix.target }} ${{ matrix.flags }} -j4
+
+      - name: Version
+        if: matrix.target == 'editor'
+        shell: bash
+        run: ./bin/${{ matrix.bin }}.console.exe --version
+
+      - name: libm fingerprint
+        if: matrix.target == 'editor'
+        shell: bash
+        run: |
+          ./bin/${{ matrix.bin }}.console.exe --headless --path misc/deus/libm_probe -s libm_fingerprint.gd
+          cp "$APPDATA/deus_libm_probe/libm_fingerprint.windows.txt" .
+          head -1 libm_fingerprint.windows.txt
+
+      - name: Upload fingerprint
+        if: matrix.target == 'editor'
+        uses: actions/upload-artifact@v7
+        with:
+          name: libm-fingerprint-windows
+          path: libm_fingerprint.windows.txt
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.target }}
+          path: |
+            bin/${{ matrix.bin }}.exe
+            bin/${{ matrix.bin }}.console.exe
+
+  compare:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    name: Fingerprints match
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: libm-fingerprint-*
+          merge-multiple: true
+
+      - name: Compare (the header line names the machine, so it is skipped)
+        run: |
+          head -1 libm_fingerprint.linux.txt libm_fingerprint.windows.txt
+          diff <(tail -n +2 libm_fingerprint.linux.txt) <(tail -n +2 libm_fingerprint.windows.txt)
+          echo "identical: $(tail -n +2 libm_fingerprint.linux.txt | wc -l) rows"

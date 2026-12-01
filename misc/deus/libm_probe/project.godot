@@ -1,0 +1,11 @@
+; The libm fingerprint probe as a project of its own, so CI can run it on each
+; platform's build. libm_fingerprint.gd is a copy of the game repo's
+; tools/probes/libm_fingerprint.gd.
+
+config_version=5
+
+[application]
+
+config/name="libm_probe"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="deus_libm_probe"

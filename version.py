@@ -4,6 +4,6 @@ major = 4
 minor = 8
 patch = 0
 status = "stable"
-module_config = ""
+module_config = ".deus_pm"
 website = "https://godotengine.org"
 docs = "4.8"
