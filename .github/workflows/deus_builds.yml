@@ -7,7 +7,7 @@ name: Deus builds (portable math)
 # repository variable DISABLE_GODOT_CI=true.
 #
 # When the fingerprints match, the `publish` job makes a GitHub release of the
-# build, tagged `<version>-<sha10>` (`4.7.2.stable.deus_pm-c0b0e52e8d`), holding
+# build, tagged `<version>-<sha10>` (`4.8.stable.deus_pm-1f5152504f`), holding
 # the Linux editor, the Windows editor and one export templates `.tpz`. The
 # game's CI (godot-shooter: steam-deploy.yml, tests.yml) pins that tag; a
 # release is the cache, so the game never builds the engine.
@@ -25,7 +25,8 @@ env:
 
 jobs:
   linux:
-    # One LTS before latest, so the binaries run on older glibc too.
+    # An older LTS than upstream's CI builds on (24.04 since 4.8), so the
+    # binaries run on glibc 2.35 too. Its GCC 11 is the oldest 4.8 accepts.
     runs-on: ubuntu-22.04
     name: Linux ${{ matrix.target }}
     timeout-minutes: 180
@@ -179,7 +180,7 @@ jobs:
           set -euo pipefail
           a=artifacts
           chmod +x $a/linux-editor/godot.linuxbsd.editor.x86_64
-          # "4.7.2.stable.deus_pm.deus_pm.c0b0e52e8" (version, status and
+          # "4.8.stable.deus_pm.deus_pm.1f5152504" (version, status and
           # module config, then the build name and the hash): the export
           # templates' folder is that minus the last two, which is what an
           # editor looks its templates up by. BUILD_NAME is unset here, so the

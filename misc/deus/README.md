@@ -11,7 +11,7 @@ computes the same bits.
 
 What changed:
 
-- `thirdparty/musl_libm/`: musl 1.2.5's libm sources for the functions above,
+- `thirdparty/musl_libm/`: musl 1.2.6's libm sources for the functions above,
   every symbol renamed `gdpm_*` (`src/rename.h`) so nothing can collide with,
   or be swapped for, the C runtime's own. `src/libm.h` is musl's internal
   header cut down (see its top comment); `__FP_FAST_FMA` is forced off so
@@ -22,10 +22,10 @@ What changed:
   string) called `std::` directly; they go through `Math::` now.
 - `core/SCsub`: builds the musl sources (MSVC: `/fp:precise` for them, since
   `/fp:strict` refuses to fold their tables' constant initialisers).
-- `methods.py` / `version.py`: the build name is `deus_pm` (`4.7.2-stable
+- `methods.py` / `version.py`: the build name is `deus_pm` (`4.8-stable
   (deus_pm)`, or `(<BUILD_NAME>.deus_pm)`) and the module config `.deus_pm`, so
   `Engine.get_version_info()` says so and export templates live in their own
-  folder (`4.7.2.stable.deus_pm`).
+  folder (`4.8.stable.deus_pm`).
 
 Build flags (unchanged, checked): GCC/Clang build with `-ffp-contract=off` on
 every platform, MSVC with `/fp:strict`, x86_64 targets SSE4.2 (no FMA), and
@@ -43,10 +43,10 @@ and `MINGW_PREFIX` pointing at its `mingw64` folder.
 `.github/workflows/deus_builds.yml` builds Linux and Windows editors and
 templates and runs `misc/deus/libm_probe` on both, failing when the two
 fingerprints differ. When they match it publishes a GitHub release tagged
-`<templates version>-<sha10>` (`4.7.2.stable.deus_pm-c0b0e52e8d`) holding
+`<templates version>-<sha10>` (`4.8.stable.deus_pm-1f5152504f`) holding
 `godot-linux-editor.x86_64`, `godot-windows-editor.zip` (the editor and its
 `.console.exe`) and `export_templates.tpz` (Linux and Windows, debug and
-release, installed to `export_templates/4.7.2.stable.deus_pm/`). The game
+release, installed to `export_templates/4.8.stable.deus_pm/`). The game
 (godot-shooter) pins that tag as `DEUS_ENGINE` in its workflows and
 `.github/scripts/setup_deus_godot.sh` installs it; moving the game to a new
 engine build is changing that one line in both workflows.

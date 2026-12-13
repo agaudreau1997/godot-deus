@@ -942,7 +942,7 @@ Patches:
 ## musl_libm
 
 - Upstream: https://musl.libc.org/
-- Version: 1.2.5 (2024)
+- Version: 1.2.6 (2026)
 - License: MIT
 
 Files extracted from upstream source (deus fork, see `misc/deus/README.md`):

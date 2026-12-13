@@ -1,4 +1,4 @@
-/* The portable libm (musl 1.2.5) the engine's Math:: calls go through. */
+/* The portable libm (musl 1.2.6) the engine's Math:: calls go through. */
 #pragma once
 
 #ifdef __cplusplus
