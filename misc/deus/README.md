@@ -26,6 +26,14 @@ What changed:
   (deus_pm)`, or `(<BUILD_NAME>.deus_pm)`) and the module config `.deus_pm`, so
   `Engine.get_version_info()` says so and export templates live in their own
   folder (`4.8.stable.deus_pm`).
+- `modules/jolt_physics/spaces/jolt_contact_listener_3d.cpp` (from 4.8 on):
+  4.8 made the contact listener lockless (GH-118236), each worker thread
+  collecting its own contacts and area enters / exits, flushed in thread order.
+  So the order bodies got their contacts and areas their `body_entered`
+  followed thread scheduling, and a replay parted on a loaded machine (the
+  game's `test_tas_replay_frame_rates`: 3 runs in about 14 under load, none
+  with one worker thread). The flush now sorts by `JPH::SubShapeIDPair`, and a
+  pair reported twice keeps the same manifold whoever saw it first.
 
 Build flags (unchanged, checked): GCC/Clang build with `-ffp-contract=off` on
 every platform, MSVC with `/fp:strict`, x86_64 targets SSE4.2 (no FMA), and

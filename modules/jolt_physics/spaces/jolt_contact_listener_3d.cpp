@@ -410,20 +410,64 @@ void JoltContactListener3D::_evaluate_area_overlap(const JoltArea3D &p_area, con
 }
 
 void JoltContactListener3D::_flush_contacts() {
+	// Deus fork: every manifold and area event here was collected by whichever
+	// worker thread Jolt handed its body pair to, so the threads' lists, and a
+	// hash map filled from them, come out in an order that follows thread
+	// scheduling. Bodies get their contacts, and areas their enters and exits,
+	// in that order, and a game that reads them (contact lists, body_entered)
+	// then plays out differently on a loaded machine. Everything is dispatched
+	// in shape-pair order instead (JPH::SubShapeIDPair's operator <, which Jolt
+	// keeps for exactly this), and a pair reported twice keeps the same
+	// manifold whichever thread saw it first.
+	struct Deeper {
+		static bool wins(const Manifold &p_a, const Manifold &p_b) {
+			if (p_a.depth != p_b.depth) {
+				return p_a.depth > p_b.depth;
+			}
+			if (p_a.normal1 != p_b.normal1) {
+				return p_a.normal1 < p_b.normal1;
+			}
+			if (p_a.contacts.size() != p_b.contacts.size()) {
+				return p_a.contacts.size() > p_b.contacts.size();
+			}
+			for (uint32_t i = 0; i < p_a.contacts.size(); i++) {
+				if (p_a.contacts[i].point1 != p_b.contacts[i].point1) {
+					return p_a.contacts[i].point1 < p_b.contacts[i].point1;
+				}
+				if (p_a.contacts[i].point2 != p_b.contacts[i].point2) {
+					return p_a.contacts[i].point2 < p_b.contacts[i].point2;
+				}
+			}
+			return false;
+		}
+	};
+	struct ByShapePair {
+		bool operator()(const Manifold *p_a, const Manifold *p_b) const {
+			return p_a->shape_pair < p_b->shape_pair;
+		}
+	};
+
 	thread_local AHashMap<JPH::SubShapeIDPair, Manifold *, ShapePairHasher> deepest_manifolds;
+	thread_local LocalVector<const Manifold *> ordered_manifolds;
 
 	for (ThreadLocals &tl : ThreadLocals::instances) {
 		for (Manifold &manifold : tl.manifolds) {
 			Manifold *&deepest_manifold = deepest_manifolds[manifold.shape_pair];
-			if (deepest_manifold == nullptr || manifold.depth > deepest_manifold->depth) {
+			if (deepest_manifold == nullptr || Deeper::wins(manifold, *deepest_manifold)) {
 				deepest_manifold = &manifold;
 			}
 		}
 	}
 
+	ordered_manifolds.reserve(deepest_manifolds.size());
 	for (const KeyValue<JPH::SubShapeIDPair, Manifold *> &E : deepest_manifolds) {
-		const JPH::SubShapeIDPair &shape_pair = E.key;
-		const Manifold &manifold = *E.value;
+		ordered_manifolds.push_back(E.value);
+	}
+	ordered_manifolds.sort_custom<ByShapePair>();
+
+	for (const Manifold *ordered_manifold : ordered_manifolds) {
+		const JPH::SubShapeIDPair &shape_pair = ordered_manifold->shape_pair;
+		const Manifold &manifold = *ordered_manifold;
 
 		JoltBody3D *body1 = space->try_get_body(shape_pair.GetBody1ID());
 		ERR_CONTINUE(body1 == nullptr);
@@ -441,6 +485,7 @@ void JoltContactListener3D::_flush_contacts() {
 	}
 
 	deepest_manifolds.clear();
+	ordered_manifolds.clear();
 
 	for (ThreadLocals &tl : ThreadLocals::instances) {
 		tl.manifolds.clear();
@@ -455,41 +500,63 @@ void JoltContactListener3D::_flush_area_body_events() {
 	}
 
 	// Exits must be dispatched before enters, as shape-shifting relies on it.
+	// Each in shape-pair order, not thread order (deus fork, see _flush_contacts).
+
+	thread_local LocalVector<JPH::SubShapeIDPair> ordered_pairs;
 
 	for (ThreadLocals &tl : ThreadLocals::instances) {
 		for (const JPH::SubShapeIDPair &shape_pair : tl.area_exits) {
-			area_overlaps.erase(shape_pair);
-			_dispatch_area_exit(shape_pair);
+			ordered_pairs.push_back(shape_pair);
 		}
 
 		tl.area_exits.clear();
 	}
+	ordered_pairs.sort();
+
+	for (const JPH::SubShapeIDPair &shape_pair : ordered_pairs) {
+		area_overlaps.erase(shape_pair);
+		_dispatch_area_exit(shape_pair);
+	}
+	ordered_pairs.clear();
 
 	area_overlaps.reserve(new_overlap_count);
 
 	for (ThreadLocals &tl : ThreadLocals::instances) {
 		for (const JPH::SubShapeIDPair &shape_pair : tl.area_enters) {
-			area_overlaps.insert(shape_pair);
-			_dispatch_area_enter(shape_pair);
+			ordered_pairs.push_back(shape_pair);
 		}
 
 		tl.area_enters.clear();
 	}
+	ordered_pairs.sort();
+
+	for (const JPH::SubShapeIDPair &shape_pair : ordered_pairs) {
+		area_overlaps.insert(shape_pair);
+		_dispatch_area_enter(shape_pair);
+	}
+	ordered_pairs.clear();
 }
 
 void JoltContactListener3D::_flush_area_soft_body_events() {
+	// In shape-pair order, not thread order (deus fork, see _flush_contacts).
+	thread_local LocalVector<JPH::SubShapeIDPair> ordered_overlaps;
+	for (const ThreadLocals &tl : ThreadLocals::instances) {
+		for (const JPH::SubShapeIDPair &shape_pair : tl.area_soft_body_overlaps) {
+			ordered_overlaps.push_back(shape_pair);
+		}
+	}
+	ordered_overlaps.sort();
+
 	int current_count = area_soft_body_overlaps.size();
 	int persisting_count = 0;
 	int entered_count = 0;
-	for (const ThreadLocals &tl : ThreadLocals::instances) {
-		for (const JPH::SubShapeIDPair &shape_pair : tl.area_soft_body_overlaps) {
-			if (area_soft_body_overlaps.has(shape_pair)) {
-				persisting_count += 1;
-			} else {
-				area_soft_body_overlaps.insert(shape_pair);
-				_dispatch_area_enter(shape_pair);
-				entered_count += 1;
-			}
+	for (const JPH::SubShapeIDPair &shape_pair : ordered_overlaps) {
+		if (area_soft_body_overlaps.has(shape_pair)) {
+			persisting_count += 1;
+		} else {
+			area_soft_body_overlaps.insert(shape_pair);
+			_dispatch_area_enter(shape_pair);
+			entered_count += 1;
 		}
 	}
 
@@ -498,10 +565,8 @@ void JoltContactListener3D::_flush_area_soft_body_events() {
 		HashSet<JPH::SubShapeIDPair, ShapePairHasher> new_overlaps;
 		new_overlaps.reserve(persisting_count + entered_count);
 
-		for (const ThreadLocals &tl : ThreadLocals::instances) {
-			for (const JPH::SubShapeIDPair &shape_pair : tl.area_soft_body_overlaps) {
-				new_overlaps.insert(shape_pair);
-			}
+		for (const JPH::SubShapeIDPair &shape_pair : ordered_overlaps) {
+			new_overlaps.insert(shape_pair);
 		}
 
 		for (const JPH::SubShapeIDPair &shape_pair : area_soft_body_overlaps) {
@@ -514,6 +579,8 @@ void JoltContactListener3D::_flush_area_soft_body_events() {
 	} else if (unlikely(exited_count < 0)) {
 		ERR_PRINT_ONCE("Duplicate area soft body overlaps found. This should not happen. Please report this.");
 	}
+
+	ordered_overlaps.clear();
 
 	for (ThreadLocals &tl : ThreadLocals::instances) {
 		tl.area_soft_body_overlaps.clear();
