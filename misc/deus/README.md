@@ -34,6 +34,33 @@ What changed:
   game's `test_tas_replay_frame_rates`: 3 runs in about 14 under load, none
   with one worker thread). The flush now sorts by `JPH::SubShapeIDPair`, and a
   pair reported twice keeps the same manifold whoever saw it first.
+- `modules/jolt_physics/spaces/jolt_query_collectors.h`: every query's
+  collector keeps and hands back its hits in one canonical order
+  (`JoltHitOrder`: body ID, sub-shape IDs, then the hit's own numbers), not
+  the order Jolt's broad phase walk met them in. That walk follows the tree's
+  layout, which is the space's history: a scene's bodies reach the broad phase
+  in batches at the next step or query (`flush_pending_objects`), so how a
+  load fell across frames shaped it, and one shape query in the game's lobby
+  listed its 29 hits in three orders over six loads. The motion queries under
+  `move_and_slide` care: `_body_motion_recover` depenetrates hit by hit, each
+  measured after the recovery the earlier ones applied, and kept the first 32
+  to arrive; `_body_motion_collide` broke depth ties by arrival; and a capped
+  `intersect_shape` returned whichever hits it met first. The capped collector
+  (`AnyMulti`) keeps the first N in the canonical order and so no longer stops
+  a query early; the closest-hit collectors break ties by it and set their
+  early-out a float past the best hit, since Jolt drops a hit that only ties
+  it. Body IDs follow creation order in the space, which the game keeps
+  deterministic (it needs that for the contact order above as well), and with
+  this change the lobby's query lists its hits in one order on every load
+  (`game_query_order_test.gd` beside this file, a game-tier GUT test: red on
+  the build before, green after). Found while chasing RS-1326, where three
+  replays of the game's `test_tas_replay_frame_rates` first parted in an
+  enemy's `move_and_slide` against the player with every input the same; the
+  test still parts at about the same rate with it (3 of 54 loaded round trips
+  against 3 of 36), now first in the player's airborne `move_and_collide`, so
+  that was not the whole cause. It changes a query's answer wherever its hits
+  used to arrive in another order, so a recording from the build before may
+  part on this one: pin it with a minor version bump of the game.
 
 Build flags (unchanged, checked): GCC/Clang build with `-ffp-contract=off` on
 every platform, MSVC with `/fp:strict`, x86_64 targets SSE4.2 (no FMA), and
