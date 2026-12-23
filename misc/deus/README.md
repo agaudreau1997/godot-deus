@@ -61,6 +61,10 @@ What changed:
   that was not the whole cause. It changes a query's answer wherever its hits
   used to arrive in another order, so a recording from the build before may
   part on this one: pin it with a minor version bump of the game.
+- `platform/{windows,linuxbsd/x11,linuxbsd/wayland,macos}/display_server_*`: the
+  box shown when no Vulkan (or Direct3D 12) driver starts no longer suggests
+  `--rendering-driver opengl3`. The game's enemies are compute shaders, so on
+  OpenGL it would boot into stages with none.
 
 Build flags (unchanged, checked): GCC/Clang build with `-ffp-contract=off` on
 every platform, MSVC with `/fp:strict`, x86_64 targets SSE4.2 (no FMA), and
